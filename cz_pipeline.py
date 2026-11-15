@@ -295,6 +295,12 @@ FORCE_RATIO = (os.environ.get("CZ_FORCE_RATIO") or CONFIG.get("force_upscale_rat
 # bands). UI (radio) through set_force_ratio_mode, config 'force_ratio_mode'.
 FORCE_RATIO_MODE = (os.environ.get("CZ_FORCE_RATIO_MODE")
                     or CONFIG.get("force_ratio_mode") or "crop").strip().lower()
+# Reference (Omni): False = the result follows Ref 1 (its size and ratio, the model's
+# default for an edit); True = the Settings width / height and aspect ratio are
+# honoured instead (the UI checkbox, remembered in preferences.json; the protocol
+# decides per spec with size_explicit and never reads this). Ported from crispz-moss.
+EDIT_SIZE_FROM_SETTINGS = bool(_prefs.get("edit_size_from_settings",
+                                          CONFIG.get("edit_size_from_settings", False)))
 # Seam-blending pass of the extend mode: after the bands are outpainted, a LIGHT img2img
 # pass runs on the extended image and ONLY the bands plus a feathered transition margin are
 # pasted back from it (the original centre stays untouched). 0 = off.
@@ -4665,6 +4671,19 @@ def set_force_ratio_mode(mode):
     global FORCE_RATIO_MODE
     FORCE_RATIO_MODE = "extend" if str(mode or "").strip().lower() == "extend" else "crop"
     _log(f"force ratio mode -> {FORCE_RATIO_MODE}")
+
+
+def set_edit_size_from_settings(on):
+    """Reference (Omni): True = the output takes the Settings width / height (and so the
+    aspect ratio), False = it follows Ref 1. Said once per change."""
+    global EDIT_SIZE_FROM_SETTINGS
+    on = bool(on)
+    if on != EDIT_SIZE_FROM_SETTINGS:
+        EDIT_SIZE_FROM_SETTINGS = on
+        _log("edit output size -> " + ("the Settings width / height (Ref 1 is redrawn "
+                                       "at that size: fine detail may hold less well)"
+                                       if on else "Ref 1's own size and ratio"))
+    return EDIT_SIZE_FROM_SETTINGS
 
 
 def _parse_ratio(spec):

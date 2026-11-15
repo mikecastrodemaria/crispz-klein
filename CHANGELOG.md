@@ -6,6 +6,13 @@ The app version lives in `cz_core.py` (`APP_VERSION`) and is shown in the browse
 
 ## Unreleased : protocol v1, `switch_model` lets a caller switch the model on `cli_gen`
 
+- **Reference (Omni): "Output size from Settings"** (2026-11-15, asked by Mike, ported
+  from crispz-moss): a checkbox of the tab; off (default) the result follows Ref 1's size
+  and ratio, on it takes the Settings width / height and aspect ratio. The engine already
+  knew how (`generate_omni(..., honor_size=True)`, used by the protocol); the UI never
+  offered it. Remembered in preferences.json (`edit_size_from_settings`, config default
+  too); the protocol keeps its own rule (an explicit size in the spec is honoured). Test:
+  `tests/test_edit_size_switch.py`.
 - **Extra folder lists on Linux** (2026-11-07, whole family): `loras_extra_dirs` and the
   other 'a;b' folder lists were split on os.pathsep blindly, so on Linux (the CI) a
   Windows path in a shared preferences.json broke on its drive colon ('X:/a;Y:/b' into

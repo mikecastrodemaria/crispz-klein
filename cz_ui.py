@@ -1264,6 +1264,16 @@ def _ui_edit_generate(*args, progress=gr.Progress(track_tqdm=True)):
     return _ui_generate(*args, progress=progress)
 
 
+def _ui_set_edit_size(on):
+    """UI: the 'Output size from Settings' checkbox of the Reference (Omni) tab. Sets
+    the state in cz_pipeline and remembers it (preferences.json)."""
+    v = cz_pipeline.set_edit_size_from_settings(bool(on))
+    try:
+        _save_prefs_keys({"edit_size_from_settings": bool(v)})
+    except Exception as e:
+        _log(f"edit output size: preference not saved ({e})")
+
+
 def _ui_edit_loras_enabled(on):
     cz_pipeline.set_edit_loras_enabled(on)
     return f"Edit LoRAs {'ON' if on else 'OFF'} (applied on the next edit, no reload)."
@@ -2365,7 +2375,9 @@ def _ui_generate(prompt, negative, styles, style_random, use_input, input_image,
         omni_ready = bool((cz_pipeline.OMNI_MODEL or "").strip())
         if use_input and input_mode == "Reference (Omni)" and omni_ready:
             refs = [r for r in [ref1, ref2, ref3, ref4] if r is not None]
-            _dbg(f"omni: {len(refs)} ref(s), size={int(width)}x{int(height)}")
+            honor_size = bool(cz_pipeline.EDIT_SIZE_FROM_SETTINGS)
+            _dbg(f"omni: {len(refs)} ref(s), size={int(width)}x{int(height)}"
+                 f"{' (Settings)' if honor_size else ' (ignored: Ref 1 size)'}")
             if not refs:
                 return _done([], "Omni: add at least one reference image.")
             # As in txt2img: an "Image number" batch (each image replays the
@@ -2386,7 +2398,8 @@ def _ui_generate(prompt, negative, styles, style_random, use_input, input_image,
                 t0 = time.time()
                 try:
                     img = cz_pipeline.retry_on_oom("omni", generate_omni, refs, full_prompt,
-                                                   full_negative, width, height, gen_steps, s)
+                                                   full_negative, width, height, gen_steps, s,
+                                                   honor_size=honor_size)
                 except Exception as e:
                     _log(f"omni error: {e}")
                     # The images already produced stay displayed and saved.
@@ -4532,6 +4545,15 @@ def build_ui():
                                              "hidden until one ships.")
                                 with gr.Column(scale=1, min_width=260):
                                     edit_speed_status = gr.Markdown("", elem_classes="cz-omni-status")
+                            omni_size_cb = gr.Checkbox(
+                                value=bool(cz_pipeline.EDIT_SIZE_FROM_SETTINGS),
+                                label="Output size from Settings",
+                                info="Off = the result follows Ref 1 (its size and ratio, "
+                                     "the default of FLUX.2 Klein for an edit). On = the Width "
+                                     "/ Height and Aspect ratio of Settings are used "
+                                     "instead: Ref 1 is redrawn at that size, so fine "
+                                     "detail and texts may hold less well when the ratio "
+                                     "changes. Remembered.")
                             omni_edit_btn = gr.Button("✏️ Edit (Ref 1 + prompt -> image)",
                                                       variant="primary", elem_classes="cz-omni-edit-btn")
 
@@ -5213,6 +5235,7 @@ def build_ui():
         edit_lora_refresh_btn.click(lambda: gr.update(choices=_edit_lora_choices()),
                                     None, [edit_lora_dd])
         edit_loras_cb.change(_ui_edit_loras_enabled, [edit_loras_cb], [edit_lora_status])
+        omni_size_cb.change(_ui_set_edit_size, [omni_size_cb], None)
         edit_speed_dd.change(_ui_edit_speed, [edit_speed_dd], [edit_speed_status])
         ab_reindex_btn.click(_ui_ab_reindex,
                              [output_dir, ab_thumb_size, ab_quality, ab_blur, ab_gen_thumbs],

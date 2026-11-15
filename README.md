@@ -343,7 +343,10 @@ second model to keep resident.
 The **Reference (Omni)** tab is **enabled out of the box**. Drop 1 to 4 reference
 images, write an instruction ("put the character from image 1 in the setting of
 image 2", "make it daytime"), Generate. Character identity is preserved while the
-scene changes. It runs like txt2img: **Image number** makes a batch (each image with
+scene changes. The output follows the size and ratio of Ref 1: tick **Output size from
+Settings** in the tab to use the Settings width / height and aspect ratio instead (Ref 1
+is redrawn at that size, so fine detail may hold less well when the ratio changes;
+remembered in preferences.json, `edit_size_from_settings`). It runs like txt2img: **Image number** makes a batch (each image with
 seed + i, variants and wildcards drawn per image), **Upscale after generate** chains
 each image through ESRGAN + refine, and the face / hand **detailer** runs on the final
 image.
