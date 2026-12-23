@@ -688,8 +688,7 @@ def _current_model_label():
     """The model the NEXT run will use: the single-file transformer when there is one,
     otherwise the base repo. Used to say which model stays in place when a selection is
     refused."""
-    t = cz_pipeline.ZIMAGE_TRANSFORMER
-    return os.path.basename(str(t)) if t else str(cz_pipeline.BASE_REPO)
+    return cz_pipeline.effective_model_label()
 
 
 def _undistilled_profile():
@@ -1243,7 +1242,17 @@ def _ui_set_omni_model(repo):
         _save_prefs_keys({"zimage_omni_model": cz_pipeline.OMNI_MODEL})
     except Exception:
         pass
-    note = f"Omni model set: `{repo or '(none)'}` (applied on the next edit, saved)."
+    # Honest answer (23/12/2026): the field is a no-op here, the editor IS the checkpoint
+    # of the Models tab. The old note said "model set ... (applied on the next edit,
+    # saved)" for a value that was ignored on the spot.
+    cur = cz_pipeline.effective_model_label()
+    want = (repo or "").strip()
+    if want and want != cz_pipeline.BASE_REPO and os.path.basename(want) != cur:
+        note = (f"Ignored: `{want}`. There is no separate edit model here, the editor is "
+                f"the checkpoint of the Models tab, today `{cur}`. Change it there to "
+                f"change the editor.")
+    else:
+        note = f"Edit model = the current checkpoint, `{cur}` (no second model)."
     sp = cz_pipeline.EDIT_SPEED
     if sp and sp.get("path"):
         try:
@@ -4959,16 +4968,22 @@ def build_ui():
                         with gr.Accordion("\U0001F5BC️ Omni / Edit (multi-reference)", open=False):
                             gr.Markdown("*The Reference (Omni) tab is served by the BASE model itself: "
                                         "`Flux2KleinPipeline` takes a list of images, so multi-reference "
-                                        "editing needs no second model and no extra VRAM. Changing the "
-                                        "checkpoint changes the editor too - the field below is kept for "
-                                        "API compatibility and is a no-op.*")
+                                        "editing needs no second model and no extra VRAM. The editor is "
+                                        "the checkpoint selected in the Models tab; changing it changes "
+                                        "the editor too. The field below is kept for API compatibility "
+                                        "with the family and is a no-op: it shows the model the next "
+                                        "edit uses.*")
                             # The list = the HF edit repos + the local edit files (the
                             # checkpoints dir + extra: *edit*, *aio*, *rapid* in
                             # .gguf/.safetensors). Free text is accepted (another repo /
                             # path). Applied hot (the omni pipe is reloaded on the next
                             # edit); the restart is only there to make the tab appear when
                             # no model was configured.
-                            _omni_cur = (cz_pipeline.OMNI_MODEL or CONFIG.get("zimage_omni_model") or "")
+                            # Shows the EFFECTIVE model (the single-file transformer when
+                            # one is set), not BASE_REPO or a stale preference: the field
+                            # is a no-op, so the only honest value is what the next edit
+                            # really runs (23/12/2026).
+                            _omni_cur = cz_pipeline.effective_model_label()
                             _omni_choices = list(ZIMAGE_BASE_REPOS) \
                                 + cz_pipeline.list_edit_models()
                             if _omni_cur and _omni_cur not in _omni_choices:
@@ -4976,12 +4991,12 @@ def build_ui():
                             omni_model_tb = gr.Dropdown(
                                 choices=_omni_choices, value=_omni_cur or None,
                                 allow_custom_value=True,
-                                label="Omni / Edit model (HF repo or local .gguf/.safetensors)",
-                                info="Local edit checkpoints (*edit*, *aio*, *rapid*) from the checkpoints "
-                                     "folders + HF repos. Type any other repo/path. Applied on the next "
-                                     "edit (no restart, except to reveal the tab the first time).")
+                                label="Omni / Edit model (follows the Checkpoint menu; field kept for the family)",
+                                info="Read-only in practice: klein edits with the current checkpoint. A "
+                                     "value chosen here is ignored and said; change the checkpoint in the "
+                                     "Models tab instead.")
                             with gr.Row():
-                                omni_check_btn = gr.Button("Check Omni availability", size="sm")
+                                omni_check_btn = gr.Button("Check Omni model availability", size="sm")
                                 omni_refresh_btn = gr.Button("Refresh list", size="sm")
                             omni_status = gr.Markdown("")
 
